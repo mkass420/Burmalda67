@@ -48,13 +48,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.core.os.bundleOf
 import androidx.fragment.compose.AndroidFragment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.burmalda67.R
+import com.example.burmalda67.ui.lobby.LobbyScreen
+import com.example.burmalda67.ui.profile.ProfileScreen
+import com.example.burmalda67.ui.profile.AvatarCameraScreen
+import com.example.burmalda67.ui.room.RoomScreen
 import com.example.burmalda67.ui.combinations.CombinationsFragment
-import com.example.burmalda67.ui.lobby.LobbyFragment
-import com.example.burmalda67.ui.profile.ProfileFragment
-import com.example.burmalda67.ui.room.RoomFragment
 
 private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
     LOBBY(R.string.nav_lobby, Icons.Filled.Home),
@@ -62,69 +64,98 @@ private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
     PROFILE(R.string.nav_profile, Icons.Filled.Person),
 }
 
+private enum class Page(@StringRes val title: Int) {
+    ROOM(R.string.room_title),
+    ROOM_STATS(R.string.room_stats),
+    PLAYER_STATS(R.string.my_stats),
+    CAMERA(R.string.take_photo),
+}
+
 @Composable
 fun MainScreen(deepLinkRoom: String?, onDeepLinkHandled: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.LOBBY) }
-    var roomCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var roomCode by rememberSaveable { mutableStateOf("") }
+    var page by rememberSaveable { mutableStateOf<Page?>(null) }
     val tabStates = rememberSaveableStateHolder()
+    val model: PokerViewModel = viewModel()
+    val state by model.state.collectAsStateWithLifecycle()
+    val data = state.data
 
     LaunchedEffect(deepLinkRoom) {
         if (deepLinkRoom != null) {
             roomCode = deepLinkRoom
+            tab = Tab.LOBBY
+            page = Page.ROOM
             onDeepLinkHandled()
         }
     }
 
-    BackHandler(enabled = roomCode != null) { roomCode = null }
-    BackHandler(enabled = roomCode == null && tab != Tab.LOBBY) { tab = Tab.LOBBY }
-
-    val topBar = topBarState(tab, roomCode)
+    val navigateUp = {
+        page = if (page == Page.ROOM_STATS) Page.ROOM else null
+    }
+    BackHandler(enabled = page != null) { navigateUp() }
+    BackHandler(enabled = page == null && tab != Tab.LOBBY) { tab = Tab.LOBBY }
 
     Scaffold(
-        topBar = {
-            AppTopBar(state = topBar, onNavigateUp = { roomCode = null })
-        },
-    ) { innerPadding ->
-        // Навбар живёт внутри экрана вкладок и уезжает вместе с ним. Если прятать его
-        // в Scaffold, высота контента меняется и всё дёргается при входе в комнату.
-        // комната выезжает справа и уезжает обратно, как раньше отдельная активити
+        topBar = { AppTopBar(TopBarState(page?.title ?: tab.label, page != null), navigateUp) },
+    ) { padding ->
         AnimatedContent(
-            targetState = roomCode,
+            targetState = page,
             transitionSpec = {
-                val dir = if (targetState != null) SlideDirection.Start else SlideDirection.End
+                val dir = if (targetState == null || initialState == Page.ROOM_STATS && targetState == Page.ROOM) {
+                    SlideDirection.End
+                } else {
+                    SlideDirection.Start
+                }
                 (slideIntoContainer(dir, tween(ANIM_MS)) + fadeIn(tween(ANIM_MS))) togetherWith
                     (slideOutOfContainer(dir, tween(ANIM_MS)) + fadeOut(tween(ANIM_MS)))
             },
-            modifier = Modifier.padding(top = innerPadding.calculateTopPadding()),
-            label = "room",
-        ) { code ->
-            if (code != null) {
-                key(code) {
-                    AndroidFragment<RoomFragment>(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
-                        arguments = bundleOf(RoomFragment.ARG_CODE to code),
-                    )
+            modifier = Modifier.padding(top = padding.calculateTopPadding()),
+            label = "page",
+        ) { destination ->
+            val room = data?.rooms?.find { it.room.code.equals(roomCode, ignoreCase = true) }
+            val modifier = Modifier.fillMaxSize().navigationBarsPadding()
+            when (destination) {
+                Page.ROOM -> if (data == null) {
+                    DataStatus(state.loadingFailed, model::load, modifier)
+                } else {
+                    key(roomCode) {
+                        RoomScreen(roomCode, navigateUp, modifier, room?.toTable(), room?.players.orEmpty()) {
+                            page = Page.ROOM_STATS
+                        }
+                    }
                 }
-            } else {
-                Tabs(tab = tab, onTabChange = { tab = it }, tabStates = tabStates, onOpenRoom = { roomCode = it })
+                Page.ROOM_STATS -> StatsScreen(room?.let { data?.roomStats?.get(it.room.code) }.orEmpty(), true, modifier)
+                Page.PLAYER_STATS -> if (data == null) {
+                    DataStatus(state.loadingFailed, model::load, modifier)
+                } else {
+                    StatsScreen(data.playerStats, false, modifier)
+                }
+                Page.CAMERA -> AvatarCameraScreen(state.savingAvatar, state.avatarFailed, { file ->
+                    model.savePhoto(file) { if (page == Page.CAMERA) page = null }
+                }, modifier)
+                null -> Tabs(
+                    tab, { tab = it }, tabStates,
+                    onOpenRoom = {
+                        roomCode = it
+                        page = Page.ROOM
+                     },
+                    lobby = { open, contentModifier ->
+                        if (data == null) DataStatus(state.loadingFailed, model::load, contentModifier)
+                        else LobbyScreen(open, contentModifier, data.user.nickname, data.user.chips, data.rooms.map { it.toTable() })
+                    },
+                    profile = { contentModifier ->
+                        ProfileScreen(state, model::importAvatar, { page = Page.CAMERA },
+                            { page = Page.PLAYER_STATS }, contentModifier)
+                    },
+                )
             }
         }
     }
 }
 
-// Что показывает тулбар: заголовок и нужна ли стрелка «назад».
-// Тот же принцип, что у AppBarConfiguration из Navigation: на экранах верхнего
-// уровня (вкладках) стрелки нет, на вложенных (комната) она есть.
 private data class TopBarState(@StringRes val title: Int, val canNavigateUp: Boolean)
 
-private fun topBarState(tab: Tab, roomCode: String?): TopBarState =
-    if (roomCode != null) TopBarState(R.string.room_title, canNavigateUp = true)
-    else TopBarState(tab.label, canNavigateUp = false)
-
-// Стрелка и заголовок меняются одним блоком (старый гаснет, новый проявляется),
-// иначе при исчезновении стрелки заголовок съезжает влево
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppTopBar(state: TopBarState, onNavigateUp: () -> Unit) {
@@ -169,6 +200,8 @@ private fun Tabs(
     onTabChange: (Tab) -> Unit,
     tabStates: SaveableStateHolder,
     onOpenRoom: (String) -> Unit,
+    lobby: @Composable ((String) -> Unit, Modifier) -> Unit,
+    profile: @Composable (Modifier) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         // плавная смена вкладок, как была у NavHost по умолчанию
@@ -181,12 +214,9 @@ private fun Tabs(
             val modifier = Modifier.fillMaxSize()
             tabStates.SaveableStateProvider(current.name) {
                 when (current) {
-                    Tab.LOBBY -> AndroidFragment<LobbyFragment>(
-                        modifier = modifier,
-                        onUpdate = { it.onOpenRoom = onOpenRoom },
-                    )
+                    Tab.LOBBY -> lobby(onOpenRoom, modifier)
                     Tab.COMBINATIONS -> AndroidFragment<CombinationsFragment>(modifier = modifier)
-                    Tab.PROFILE -> AndroidFragment<ProfileFragment>(modifier = modifier)
+                    Tab.PROFILE -> profile(modifier)
                 }
             }
         }

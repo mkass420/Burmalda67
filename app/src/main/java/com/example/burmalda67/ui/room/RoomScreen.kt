@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.burmalda67.data.UserEntity
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,16 +29,31 @@ import com.example.burmalda67.ui.theme.Burmalda67Theme
 // Комната: данные стола или заглушка, если кода нет.
 // Тулбар со стрелкой «назад» рисует MainScreen.
 @Composable
-fun RoomScreen(code: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val table = MockData.findTable(code)
+fun RoomScreen(
+    code: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    table: PokerTable? = MockData.findTable(code),
+    players: List<UserEntity> = emptyList(),
+    onStats: () -> Unit = {},
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        if (table != null) TableInfo(table) else NotFound(code, onBack)
+        if (table != null) {
+            TableInfo(table)
+            Text(stringResource(R.string.current_players), style = MaterialTheme.typography.titleMedium)
+            if (players.isEmpty()) Text(stringResource(R.string.no_players))
+            players.forEach { Text(it.nickname) }
+            Button(onClick = onStats) { Text(stringResource(R.string.room_stats)) }
+        } else {
+            NotFound(code, onBack)
+        }
     }
 }
 

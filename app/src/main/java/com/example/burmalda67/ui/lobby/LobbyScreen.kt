@@ -37,8 +37,13 @@ import com.example.burmalda67.data.PokerTable
 import com.example.burmalda67.ui.theme.Burmalda67Theme
 
 @Composable
-fun LobbyScreen(onOpenRoom: (String) -> Unit, modifier: Modifier = Modifier) {
-    val player = MockData.player
+fun LobbyScreen(
+    onOpenRoom: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    nickname: String = MockData.player.nickname,
+    chips: Int = MockData.player.chips,
+    tables: List<PokerTable> = MockData.tables,
+) {
 
     Box(
         modifier = modifier
@@ -55,11 +60,11 @@ fun LobbyScreen(onOpenRoom: (String) -> Unit, modifier: Modifier = Modifier) {
         ) {
             Column {
                 Text(
-                    text = stringResource(R.string.lobby_hello, player.nickname),
+                    text = stringResource(R.string.lobby_hello, nickname),
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(
-                    text = stringResource(R.string.lobby_chips, player.chips),
+                    text = stringResource(R.string.lobby_chips, chips),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -73,7 +78,7 @@ fun LobbyScreen(onOpenRoom: (String) -> Unit, modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.holdem_description), style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(12.dp))
                     Button(
-                        onClick = { MockData.quickGameTable()?.let { onOpenRoom(it.code) } },
+                        onClick = { tables.filter { it.seatsTaken < it.seatsTotal }.randomOrNull()?.let { onOpenRoom(it.code) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.play))
@@ -83,7 +88,7 @@ fun LobbyScreen(onOpenRoom: (String) -> Unit, modifier: Modifier = Modifier) {
 
             Text(stringResource(R.string.section_tables), style = MaterialTheme.typography.titleMedium)
             Card(modifier = Modifier.fillMaxWidth()) {
-                MockData.tables.forEachIndexed { index, table ->
+                tables.forEachIndexed { index, table ->
                     if (index > 0) HorizontalDivider()
                     TableRow(table) { onOpenRoom(table.code) }
                 }

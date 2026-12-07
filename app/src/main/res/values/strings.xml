@@ -32,4 +32,24 @@
     <string name="room_not_found_title">Комната не найдена</string>
     <string name="room_not_found_text">Комнаты с кодом %1$s нет. Проверь код или выбери стол в лобби.</string>
     <string name="room_to_lobby">В лобби</string>
+    <string name="avatar">Аватар</string>
+    <string name="take_photo">Сделать фото</string>
+    <string name="choose_photo">Выбрать фото</string>
+    <string name="saving_avatar">Сохраняем аватар…</string>
+    <string name="avatar_error">Не удалось сохранить фото</string>
+    <string name="camera_permission">Для съёмки разрешите доступ к камере в настройках приложения.</string>
+    <string name="camera_unavailable">Камера недоступна на этом устройстве.</string>
+    <string name="loading">Загрузка…</string>
+    <string name="current_players">Игроки за столом</string>
+    <string name="no_players">За столом пока никого нет</string>
+    <string name="room_stats">Статистика стола</string>
+    <string name="my_stats">Моя статистика</string>
+    <string name="sort_chips">По итогу в фишках</string>
+    <string name="sort_hands">По числу раздач</string>
+    <string name="no_stats">Пока нет результатов</string>
+    <string name="hands_played">Сыграно раздач: %1$d</string>
+    <string name="hands_won">Выиграно раздач: %1$d</string>
+    <string name="net_chips">Итог в фишках: %1$+d</string>
+    <string name="data_error">Не удалось загрузить данные</string>
+    <string name="try_again">Повторить</string>
 </resources>

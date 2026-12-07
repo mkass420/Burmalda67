@@ -13,7 +13,7 @@ data class PokerTable(
 )
 
 object MockData {
-    val player = Player(nickname = "Burmalda", chips = 25400)
+    val player = Player(nickname = "Бурмалдец", chips = 25400)
 
     val tables = listOf(
         PokerTable("ACE777", "Стол «Бурмалда»", "10/20", 4, 6),
@@ -24,6 +24,5 @@ object MockData {
 
     fun findTable(code: String): PokerTable? = tables.find { it.code.equals(code, ignoreCase = true) }
 
-    // быстрая игра: случайный стол, где есть свободные места
     fun quickGameTable(): PokerTable? = tables.filter { it.seatsTaken < it.seatsTotal }.randomOrNull()
 }
